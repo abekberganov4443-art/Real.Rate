@@ -1,10 +1,9 @@
 'use client'
 
-import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,7 +14,7 @@ import {
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { useLanguage } from '@/lib/i18n/language-context'
-import { mockUser } from '@/lib/mock-data'
+import { useAuth } from '@/lib/auth/auth-context'
 import { Search, MapPin, Menu, User, Settings, LogOut } from 'lucide-react'
 
 interface NavbarProps {
@@ -27,8 +26,19 @@ interface NavbarProps {
 export function Navbar({ onMenuClick, searchQuery, onSearchChange }: NavbarProps) {
   const { t } = useLanguage()
   const router = useRouter()
+  const { user, logout } = useAuth()
+
+  const getInitials = (name: string) => {
+    return name
+      .split(' ')
+      .map((n) => n[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2)
+  }
 
   const handleLogout = () => {
+    logout()
     router.push('/')
   }
 
@@ -79,20 +89,22 @@ export function Navbar({ onMenuClick, searchQuery, onSearchChange }: NavbarProps
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="relative h-9 w-9 rounded-full">
               <Avatar className="h-9 w-9">
-                <AvatarImage src={mockUser.avatar || "/placeholder.svg"} alt={mockUser.name} />
-                <AvatarFallback>{mockUser.name.charAt(0)}</AvatarFallback>
+                <AvatarFallback className="bg-primary text-primary-foreground">
+                  {user ? getInitials(user.name) : 'U'}
+                </AvatarFallback>
               </Avatar>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
             <div className="flex items-center gap-2 p-2">
               <Avatar className="h-8 w-8">
-                <AvatarImage src={mockUser.avatar || "/placeholder.svg"} alt={mockUser.name} />
-                <AvatarFallback>{mockUser.name.charAt(0)}</AvatarFallback>
+                <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+                  {user ? getInitials(user.name) : 'U'}
+                </AvatarFallback>
               </Avatar>
               <div className="flex flex-col">
-                <span className="text-sm font-medium">{mockUser.name}</span>
-                <span className="text-xs text-muted-foreground">{mockUser.email}</span>
+                <span className="text-sm font-medium">{user?.name || 'User'}</span>
+                <span className="text-xs text-muted-foreground">{user?.email || ''}</span>
               </div>
             </div>
             <DropdownMenuSeparator />

@@ -10,7 +10,7 @@ import { RatingStars } from '@/components/rating-stars'
 import { DistanceBadge } from '@/components/distance-badge'
 import { useLanguage } from '@/lib/i18n/language-context'
 import { type Place, type PlaceType, getPlaceTypeColor } from '@/lib/mock-data'
-import { MapPin, Fuel, Zap, Wrench, Coffee, Navigation, Map } from 'lucide-react'
+import { MapPin, Fuel, Zap, Wrench, Coffee, Navigation, Map, DollarSign } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface PlaceCardProps {
@@ -79,6 +79,23 @@ export function PlaceCard({ place, onClick, onViewOnMap, onGetDirections, isSele
         <div className="absolute bottom-2 right-2">
           <DistanceBadge distance={place.distance} size="sm" className="bg-white/90 text-foreground backdrop-blur-sm" />
         </div>
+        {place.priceLevel && (
+          <div className="absolute bottom-2 left-2">
+            <Badge 
+              variant="secondary" 
+              className={cn(
+                "text-xs backdrop-blur-sm",
+                place.priceLevel === 'low' && "bg-emerald-500/90 text-white",
+                place.priceLevel === 'medium' && "bg-amber-500/90 text-white",
+                place.priceLevel === 'high' && "bg-rose-500/90 text-white"
+              )}
+            >
+              {place.priceLevel === 'low' && t('priceLow')}
+              {place.priceLevel === 'medium' && t('priceMedium')}
+              {place.priceLevel === 'high' && t('priceHigh')}
+            </Badge>
+          </div>
+        )}
       </div>
       <CardContent className="p-4">
         <h3 className="font-semibold text-card-foreground truncate mb-1">{place.name}</h3>

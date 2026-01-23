@@ -1,18 +1,33 @@
 'use client'
 
 import { useState, useMemo, useCallback, useRef } from 'react'
+import dynamic from 'next/dynamic'
 import { Navbar } from '@/components/navbar'
 import { FilterSidebar } from '@/components/filter-sidebar'
-import { MapView } from '@/components/map-view'
 import { PlacesList, type PlacesListRef } from '@/components/places-list'
 import { PlaceFilters } from '@/components/place-filters'
 import { PlaceDetailsModal } from '@/components/place-details-modal'
+import { TopPicksSection } from '@/components/top-picks-section'
+import { FridayDiscountsSection } from '@/components/friday-discounts-section'
 import { useLanguage } from '@/lib/i18n/language-context'
+import { useTopPicks } from '@/hooks/use-top-picks'
 import { mockPlaces, type Place, type PlaceType, placeStats } from '@/lib/mock-data'
 import { useGeolocation } from '@/hooks/use-geolocation'
 import { List, Map, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import type L from 'leaflet'
+
+// Dynamic import MapView with SSR disabled (Leaflet requires window)
+const MapView = dynamic(() => import('@/components/map-view').then(mod => mod.MapView), {
+  ssr: false,
+  loading: () => (
+    <div className="h-full w-full flex items-center justify-center bg-muted/50 rounded-2xl">
+      <div className="flex flex-col items-center gap-2">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <span className="text-sm text-muted-foreground">Loading map...</span>
+      </div>
+    </div>
+  ),
+})
 
 export default function DashboardPage() {
   const { t } = useLanguage()
@@ -24,7 +39,8 @@ export default function DashboardPage() {
   const [selectedPlace, setSelectedPlace] = useState<Place | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map')
-  const [mapInstance, setMapInstance] = useState<L.Map | null>(null)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [mapInstance, setMapInstance] = useState<any>(null)
 
   // Refs for bidirectional sync
   const placesListRef = useRef<PlacesListRef>(null)
@@ -39,8 +55,12 @@ export default function DashboardPage() {
     error: locationError
   } = useGeolocation({ enableHighAccuracy: true })
 
+  // Top Picks hook - calculates best places for each category
+  const { allTopPicks, loading: topPicksLoading } = useTopPicks(mockPlaces, userLocation)
+
   // Handle map ready
-  const handleMapReady = useCallback((map: L.Map) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const handleMapReady = useCallback((map: any) => {
     setMapInstance(map)
   }, [])
 
@@ -135,7 +155,22 @@ export default function DashboardPage() {
           onClose={() => setSidebarOpen(false)}
         />
 
-        <main className="flex-1 overflow-hidden p-4 lg:p-6">
+        <main className="flex-1 overflow-auto p-4 lg:p-6">
+          {/* Friday Discounts Section */}
+          <FridayDiscountsSection
+            places={mockPlaces}
+            onViewOnMap={handleViewOnMap}
+            loading={locationLoading}
+          />
+
+          {/* Top Picks Section */}
+          <TopPicksSection
+            topPicks={allTopPicks}
+            loading={topPicksLoading || locationLoading}
+            onViewOnMap={handleViewOnMap}
+            onGetDirections={handleGetDirections}
+          />
+
           {/* Mobile View Toggle */}
           <div className="flex items-center justify-between mb-4 lg:hidden">
             <div className="flex items-center gap-2">

@@ -5,14 +5,21 @@ import { Button } from "@/components/ui/button";
 import { Navigation, ZoomIn, ZoomOut, Loader2 } from "lucide-react";
 import type { Place, PlaceType } from "@/lib/mock-data";
 import { useLanguage } from "@/lib/i18n/language-context";
-import L from "leaflet";
+
+// Leaflet will be loaded from CDN and accessed via window.L
+declare global {
+  interface Window {
+    L: typeof import("leaflet");
+  }
+}
 
 interface MapViewProps {
   userLocation: { lat: number; lng: number } | null;
   places: Place[];
   selectedPlace: Place | null;
   onPlaceSelect: (place: Place | null) => void;
-  onMapReady?: (map: L.Map) => void;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  onMapReady?: (map: any) => void;
   locationLoading?: boolean;
   locationAccuracy?: number | null;
   onRefreshLocation?: () => void;
@@ -47,23 +54,89 @@ export function MapView({
 }: MapViewProps) {
   const { t } = useLanguage();
   const mapRef = useRef<HTMLDivElement>(null);
-  const mapInstanceRef = useRef<L.Map | null>(null);
-  const markersRef = useRef<L.Marker[]>([]);
-  const userMarkerRef = useRef<L.Marker | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const mapInstanceRef = useRef<any>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const markersRef = useRef<any[]>([]);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const userMarkerRef = useRef<any>(null);
   const [isLoaded, setIsLoaded] = useState(false);
 
   const center = userLocation || DEFAULT_CENTER;
 
-  // Load Leaflet dynamically (client-side only)
+  // Load Leaflet from CDN (client-side only)
   useEffect(() => {
+    if (typeof window === "undefined") return;
+
     const loadLeaflet = async () => {
-      // Fix default marker icons for Leaflet
-      delete (L.Icon.Default.prototype as { _getIconUrl?: unknown })._getIconUrl;
-      L.Icon.Default.mergeOptions({
-        iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png",
-        iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png",
-        shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png",
-      });
+      // Check if Leaflet is already loaded
+      if (window.L) {
+        setupLeaflet();
+        return;
+      }
+
+      // Load Leaflet CSS
+      const existingLink = document.querySelector('link[href*="leaflet"]');
+      if (!existingLink) {
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+        document.head.appendChild(link);
+      }
+
+      // Load Leaflet JS from CDN
+      const existingScript = document.querySelector('script[src*="leaflet"]');
+      if (!existingScript) {
+        const script = document.createElement("script");
+        script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+        script.async = true;
+        script.onload = () => {
+          setupLeaflet();
+        };
+        document.head.appendChild(script);
+      } else {
+        // Script exists, wait for it to load
+        const checkLoaded = setInterval(() => {
+          if (window.L) {
+            clearInterval(checkLoaded);
+            setupLeaflet();
+          }
+        }, 100);
+      }
+    };
+
+    const setupLeaflet = () => {
+      // Add custom styles for animations
+      const existingStyle = document.getElementById("leaflet-custom-styles");
+      if (!existingStyle) {
+        const style = document.createElement("style");
+        style.id = "leaflet-custom-styles";
+        style.textContent = `
+          @keyframes ping {
+            75%, 100% {
+              transform: scale(2);
+              opacity: 0;
+            }
+          }
+          .leaflet-popup-content-wrapper {
+            border-radius: 12px !important;
+          }
+          .leaflet-popup-content {
+            margin: 12px 16px !important;
+          }
+        `;
+        document.head.appendChild(style);
+      }
+
+      // Fix default marker icons
+      if (window.L) {
+        delete (window.L.Icon.Default.prototype as { _getIconUrl?: unknown })._getIconUrl;
+        window.L.Icon.Default.mergeOptions({
+          iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png",
+          iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png",
+          shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png",
+        });
+      }
       
       setIsLoaded(true);
     };
@@ -73,16 +146,16 @@ export function MapView({
 
   // Initialize map
   useEffect(() => {
-    if (!isLoaded || !mapRef.current || mapInstanceRef.current) return;
+    if (!isLoaded || !mapRef.current || mapInstanceRef.current || !window.L) return;
 
-    const map = L.map(mapRef.current, {
+    const map = window.L.map(mapRef.current, {
       center: [center.lat, center.lng],
       zoom: 12,
       zoomControl: false,
     });
 
     // Add OpenStreetMap tiles
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       maxZoom: 19,
     }).addTo(map);
@@ -93,7 +166,7 @@ export function MapView({
 
   // Update user location marker
   useEffect(() => {
-    if (!isLoaded || !mapInstanceRef.current || !userLocation) return;
+    if (!isLoaded || !mapInstanceRef.current || !userLocation || !window.L) return;
 
     // Remove existing user marker
     if (userMarkerRef.current) {
@@ -101,7 +174,7 @@ export function MapView({
     }
 
     // Create custom user icon
-    const userIcon = L.divIcon({
+    const userIcon = window.L.divIcon({
       className: "user-location-marker",
       html: `
         <div style="position: relative;">
@@ -115,7 +188,7 @@ export function MapView({
       iconAnchor: [10, 10],
     });
 
-    userMarkerRef.current = L.marker([userLocation.lat, userLocation.lng], {
+    userMarkerRef.current = window.L.marker([userLocation.lat, userLocation.lng], {
       icon: userIcon,
       title: "Your Location",
     }).addTo(mapInstanceRef.current);
@@ -124,7 +197,7 @@ export function MapView({
 
   // Update place markers
   useEffect(() => {
-    if (!isLoaded || !mapInstanceRef.current) return;
+    if (!isLoaded || !mapInstanceRef.current || !window.L) return;
 
     // Clear existing markers
     markersRef.current.forEach((marker) => marker.remove());
@@ -136,7 +209,7 @@ export function MapView({
       const color = placeTypeColors[place.type];
       const icon = placeTypeIcons[place.type];
 
-      const markerIcon = L.divIcon({
+      const markerIcon = window.L.divIcon({
         className: "place-marker",
         html: `
           <div style="cursor: pointer; transition: transform 0.2s; transform: scale(${isSelected ? 1.3 : 1});">
@@ -173,7 +246,7 @@ export function MapView({
         iconAnchor: [18, 18],
       });
 
-      const marker = L.marker([place.coordinates.lat, place.coordinates.lng], {
+      const marker = window.L.marker([place.coordinates.lat, place.coordinates.lng], {
         icon: markerIcon,
         title: place.name,
       }).addTo(mapInstanceRef.current!);
@@ -239,14 +312,6 @@ export function MapView({
 
   return (
     <div className="relative h-full w-full rounded-2xl overflow-hidden">
-      {/* Leaflet CSS */}
-      <link
-        rel="stylesheet"
-        href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"
-        integrity="sha512-Zcn6bjR/8RZbLEpLIeOwNtzREBAJnUKESxces60Mpoj+2okopSAcSUIUOseddDm0cxnGQzxIR7vJgsLZbdLE3w=="
-        crossOrigin="anonymous"
-      />
-      
       <div ref={mapRef} className="h-full w-full" />
 
       {/* Map Controls */}
@@ -319,21 +384,6 @@ export function MapView({
         </div>
       </div>
 
-      {/* Ping animation styles */}
-      <style jsx global>{`
-        @keyframes ping {
-          75%, 100% {
-            transform: scale(2);
-            opacity: 0;
-          }
-        }
-        .leaflet-popup-content-wrapper {
-          border-radius: 12px;
-        }
-        .leaflet-popup-content {
-          margin: 12px 16px;
-        }
-      `}</style>
     </div>
   );
 }

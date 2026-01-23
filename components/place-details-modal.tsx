@@ -14,10 +14,10 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Separator } from '@/components/ui/separator'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { RatingStars } from '@/components/rating-stars'
-import { ReviewForm } from '@/components/review-form'
+import { ReviewForm, type ReviewData } from '@/components/review-form'
 import { useLanguage } from '@/lib/i18n/language-context'
 import { type Place, type Review, getPlaceTypeColor } from '@/lib/mock-data'
-import { MapPin, Navigation, Clock, Fuel, Zap, Wrench, Coffee, X } from 'lucide-react'
+import { MapPin, Navigation, Clock, Fuel, Zap, Wrench, Coffee, X, DollarSign, Phone } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface PlaceDetailsModalProps {
@@ -43,14 +43,14 @@ export function PlaceDetailsModal({ place, isOpen, onClose }: PlaceDetailsModalP
 
   const Icon = typeIcons[place.type]
 
-  const handleReviewSubmit = (rating: number, comment: string) => {
+  const handleReviewSubmit = (reviewData: ReviewData) => {
     const newReview: Review = {
       id: String(reviews.length + 1),
       userId: '1',
-      userName: 'You',
-      userAvatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=50&h=50&fit=crop&crop=face',
-      rating,
-      comment,
+      userName: reviewData.authorName,
+      userAvatar: '',
+      rating: reviewData.rating,
+      comment: reviewData.comment,
       date: new Date().toISOString().split('T')[0],
     }
     setReviews([newReview, ...reviews])
@@ -115,11 +115,37 @@ export function PlaceDetailsModal({ place, isOpen, onClose }: PlaceDetailsModalP
                 <MapPin className="h-5 w-5 flex-shrink-0 mt-0.5" />
                 <span className="text-sm">{place.address}</span>
               </div>
-              <Button className="gap-2 shrink-0">
-                <Navigation className="h-4 w-4" />
-                {t('getDirections')}
-              </Button>
+              <div className="flex gap-2 shrink-0">
+                <Button className="gap-2">
+                  <Navigation className="h-4 w-4" />
+                  {t('getDirections')}
+                </Button>
+              </div>
             </div>
+
+            {/* Phone & Call Button for Cafes/Restaurants */}
+            {place.phone && (
+              <div className="flex items-center justify-between p-4 rounded-xl bg-primary/5 border border-primary/20">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+                    <Phone className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-foreground">{t('phoneNumber')}</p>
+                    <p className="text-sm text-muted-foreground">{place.phone}</p>
+                  </div>
+                </div>
+                <Button 
+                  asChild
+                  className="gap-2 bg-emerald-600 hover:bg-emerald-700"
+                >
+                  <a href={`tel:${place.phone}`}>
+                    <Phone className="h-4 w-4" />
+                    {t('callNow')}
+                  </a>
+                </Button>
+              </div>
+            )}
 
             {/* Quick Stats */}
             <div className="grid grid-cols-3 gap-4">
@@ -136,6 +162,69 @@ export function PlaceDetailsModal({ place, isOpen, onClose }: PlaceDetailsModalP
                 <p className="text-xs text-muted-foreground">{t('km')}</p>
               </div>
             </div>
+
+            {/* Prices Section */}
+            {(place.fuelPrices || place.menuItems || place.materialPrices) && (
+              <>
+                <Separator />
+                <div>
+                  <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
+                    <DollarSign className="h-5 w-5" />
+                    {place.type === 'fuel_station' ? t('fuelPrices') : 
+                     place.type === 'cafe_restaurant' ? t('menuPrices') : t('materialPrices')}
+                    {place.priceLevel && (
+                      <Badge 
+                        variant="secondary" 
+                        className={cn(
+                          "ml-auto text-xs",
+                          place.priceLevel === 'low' && "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+                          place.priceLevel === 'medium' && "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+                          place.priceLevel === 'high' && "bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                        )}
+                      >
+                        {place.priceLevel === 'low' && t('priceLow')}
+                        {place.priceLevel === 'medium' && t('priceMedium')}
+                        {place.priceLevel === 'high' && t('priceHigh')}
+                      </Badge>
+                    )}
+                  </h3>
+                  <div className="space-y-2">
+                    {/* Fuel Prices */}
+                    {place.fuelPrices && place.fuelPrices.map((fuel, index) => (
+                      <div key={index} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
+                        <span className="text-sm font-medium text-foreground">
+                          {fuel.type === 'metan' && t('metan')}
+                          {fuel.type === 'propan' && t('propan')}
+                          {fuel.type === 'benzin' && t('benzin')}
+                          {fuel.type === 'dizel' && t('dizel')}
+                        </span>
+                        <span className="text-sm font-bold text-primary">
+                          {fuel.price.toLocaleString()} {t('uzs')}{fuel.unit === 'litr' ? t('perLiter') : t('perM3')}
+                        </span>
+                      </div>
+                    ))}
+                    {/* Menu Items */}
+                    {place.menuItems && place.menuItems.map((item, index) => (
+                      <div key={index} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
+                        <span className="text-sm font-medium text-foreground">{item.name}</span>
+                        <span className="text-sm font-bold text-primary">
+                          {item.price.toLocaleString()} {t('uzs')}
+                        </span>
+                      </div>
+                    ))}
+                    {/* Material Prices */}
+                    {place.materialPrices && place.materialPrices.map((material, index) => (
+                      <div key={index} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
+                        <span className="text-sm font-medium text-foreground">{material.name}</span>
+                        <span className="text-sm font-bold text-primary">
+                          {material.price.toLocaleString()} {t('uzs')}/{material.unit}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
 
             <Separator />
 
@@ -155,26 +244,39 @@ export function PlaceDetailsModal({ place, isOpen, onClose }: PlaceDetailsModalP
               
               {reviews.length > 0 ? (
                 <div className="space-y-4">
-                  {reviews.map((review) => (
-                    <div key={review.id} className="flex gap-3 p-4 rounded-xl bg-muted/50">
-                      <Avatar className="h-10 w-10 flex-shrink-0">
-                        <AvatarImage src={review.userAvatar || "/placeholder.svg"} alt={review.userName} />
-                        <AvatarFallback>{review.userName.charAt(0)}</AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2 mb-1">
-                          <span className="font-medium text-foreground text-sm">{review.userName}</span>
-                          <span className="text-xs text-muted-foreground">{review.date}</span>
+                  {reviews.map((review) => {
+                    const initials = review.userName
+                      .split(' ')
+                      .map((n) => n[0])
+                      .join('')
+                      .toUpperCase()
+                      .slice(0, 2)
+                    
+                    return (
+                      <div key={review.id} className="flex gap-3 p-4 rounded-xl bg-muted/50">
+                        <Avatar className="h-10 w-10 flex-shrink-0">
+                          {review.userAvatar ? (
+                            <AvatarImage src={review.userAvatar || "/placeholder.svg"} alt={review.userName} />
+                          ) : null}
+                          <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+                            {initials}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <span className="font-medium text-foreground text-sm">{review.userName}</span>
+                            <span className="text-xs text-muted-foreground">{review.date}</span>
+                          </div>
+                          <div className="mb-2">
+                            <RatingStars rating={review.rating} size="sm" />
+                          </div>
+                          {review.comment && (
+                            <p className="text-sm text-muted-foreground">{review.comment}</p>
+                          )}
                         </div>
-                        <div className="mb-2">
-                          <RatingStars rating={review.rating} size="sm" />
-                        </div>
-                        {review.comment && (
-                          <p className="text-sm text-muted-foreground">{review.comment}</p>
-                        )}
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               ) : (
                 <div className="text-center py-8 text-muted-foreground">

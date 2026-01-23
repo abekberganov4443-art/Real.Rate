@@ -1,4 +1,7 @@
-import { khorezmPlaces, type KhorezmPlace, placeStats } from './khorezm-places'
+import { khorezmPlaces, type KhorezmPlace, placeStats, type FuelPrice, type MenuItem, type MaterialPrice } from './khorezm-places'
+
+// Re-export price types for convenience
+export type { FuelPrice, MenuItem, MaterialPrice }
 
 export type PlaceType = 'fuel_station' | 'ev_charging' | 'construction_shop' | 'cafe_restaurant'
 
@@ -27,11 +30,17 @@ export interface Place {
     lat: number
     lng: number
   }
-  priceLevel?: number
+  priceLevel?: 'low' | 'medium' | 'high'
   reviews?: Review[]
   district?: string
   landmark?: string
   status?: 'active' | 'inactive'
+  // Price data based on type
+  fuelPrices?: FuelPrice[]
+  menuItems?: MenuItem[]
+  materialPrices?: MaterialPrice[]
+  // Contact info
+  phone?: string
 }
 
 // Khorezm region center (Urgench)
@@ -50,18 +59,16 @@ export const KHOREZM_BOUNDS = {
 
 export const mockUser = {
   id: '1',
-  name: 'Aziz Karimov',
+  name: 'Azizbek Quronboyev',
   email: 'aziz@example.com',
-  avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=face',
+  avatar: 'https://upload.wikimedia.org/wikipedia/commons/d/d7/Cristiano_Ronaldo_playing_for_Al_Nassr_FC_against_Persepolis%2C_September_2023_%28cropped%29.jpg',
 }
 
 // Place type images
 const placeImages: Record<PlaceType, string[]> = {
   fuel_station: [
-    'https://images.unsplash.com/photo-1545558014-8692077e9b5c?w=400&h=300&fit=crop',
-    'https://images.unsplash.com/photo-1567899378494-47b22a2ae96a?w=400&h=300&fit=crop',
-    'https://images.unsplash.com/photo-1611605698335-8b1569810432?w=400&h=300&fit=crop',
-    'https://images.unsplash.com/photo-1527018601619-a508a2be00cd?w=400&h=300&fit=crop',
+    'https://i.pinimg.com/736x/ab/26/1f/ab261f3cf3eace35cfe4e91ac62f54d4.jpg',
+
   ],
   cafe_restaurant: [
     'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=400&h=300&fit=crop',
@@ -126,6 +133,11 @@ export function convertKhorezmPlaceToPlace(place: KhorezmPlace, userLat?: number
     district: place.district,
     landmark: place.landmark,
     status: place.status,
+    priceLevel: place.priceLevel,
+    fuelPrices: place.fuelPrices,
+    menuItems: place.menuItems,
+    materialPrices: place.materialPrices,
+    phone: place.phone,
   }
 }
 

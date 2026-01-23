@@ -42,7 +42,7 @@ export default function AuthPage() {
 
       {/* Footer */}
       <footer className="p-4 text-center text-sm text-muted-foreground">
-        <p>2025 RealRate. All rights reserved.</p>
+        <p>2026 RealRate. All rights reserved.</p>
       </footer>
     </div>
   )
